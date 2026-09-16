@@ -1,6 +1,6 @@
 import type { ChildRef, EntryRef, IAuthConfig, IRemoteFile } from "../types";
 import { b64encode } from "@usync/util";
-import { XMLParser, simpleRequest } from "../util";
+import { XMLParser, simpleRequest, toArray } from "../util";
 
 import {
   AuthenticatedDriveBase,
@@ -16,6 +16,22 @@ function decodeName(value: string) {
   } catch {
     return value;
   }
+}
+
+interface IPropStat {
+  status?: string;
+  prop?: Record<string, any>;
+}
+
+function getResponseProp(item: any): Record<string, any> {
+  // RFC 4918 allows multiple <propstat> per <response>, one per status group
+  // (e.g. oCIS/Nextcloud returns 200 OK + 404 for oc:has-preview).
+  // The XML parser yields object for single propstat, array for multiple,
+  // so normalize and merge 200-only props, ignoring 404/403 blocks.
+  const stats = toArray<IPropStat>(item?.["propstat"]);
+  const ok = stats.filter((s) => String(s?.status ?? "").includes("200"));
+  const sources = (ok.length ? ok : stats.slice(0, 1)).map((s) => s?.prop ?? {});
+  return Object.assign({}, ...sources);
 }
 
 export interface IWebDavAuthInfo {
@@ -115,11 +131,10 @@ export class WebDav extends AuthenticatedDriveBase {
       responseType: "text",
     });
     const doc = await parser.parse(xml);
-    let response = doc["multistatus"]["response"] as any[];
-    if (!Array.isArray(response)) response = response ? [response] : [];
+    const response = toArray<any>(doc?.["multistatus"]?.["response"]);
     return response.map((item: any): IRemoteFile => {
-      const prop = item["propstat"]["prop"];
-      const isDir = prop["resourcetype"]?.["collection"];
+      const prop = getResponseProp(item);
+      const isDir = prop["resourcetype"]?.["collection"] !== undefined;
       const href = item["href"] || "";
       const lastSegment =
         new URL(href, this.baseUrl).pathname.split("/").filter(Boolean).pop() || "";
@@ -128,7 +143,7 @@ export class WebDav extends AuthenticatedDriveBase {
         id: this.getFullUrl(href),
         name: prop["displayname"] || decodeName(lastSegment),
         kind: isDir ? "folder" : "file",
-        size: isDir ? 0 : prop["getcontentlength"],
+        size: isDir ? 0 : (prop["getcontentlength"] ?? 0),
         modifiedTime: modified ? new Date(modified).toISOString() : "",
       };
     });

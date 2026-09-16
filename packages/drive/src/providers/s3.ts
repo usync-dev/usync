@@ -6,7 +6,7 @@
 // - https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html
 
 import type { ChildRef, EntryRef, IRemoteFile, IUserInfo, IXMLParser } from "../types";
-import { XMLParser, simpleRequest } from "../util";
+import { XMLParser, simpleRequest, toArray } from "../util";
 import {
   type IRequestFunction,
   type ITypedRequestOptions,
@@ -25,11 +25,6 @@ interface IS3ServerOptions {
 
 const EMPTY_HASH = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 const encoder = new TextEncoder();
-
-function toArray<T>(value: T | T[] | undefined): T[] {
-  if (!value) return [];
-  return Array.isArray(value) ? value : [value];
-}
 
 function encodeSegment(value: string) {
   return encodeURIComponent(value).replace(
