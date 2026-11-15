@@ -1,6 +1,6 @@
 import type { ChildRef, EntryRef, IAuthConfig, IRemoteFile } from "../types";
 import { b64encode } from "@usync/util";
-import { XMLParser, simpleRequest, toArray } from "../util";
+import { XMLParser, simpleRequest, toArray, xmlText } from "../util";
 
 import {
   AuthenticatedDriveBase,
@@ -135,16 +135,16 @@ export class WebDav extends AuthenticatedDriveBase {
     return response.map((item: any): IRemoteFile => {
       const prop = getResponseProp(item);
       const isDir = prop["resourcetype"]?.["collection"] !== undefined;
-      const href = item["href"] || "";
+      const href = xmlText(item["href"]);
       const lastSegment =
         new URL(href, this.baseUrl).pathname.split("/").filter(Boolean).pop() || "";
-      const modified = prop["getlastmodified"];
+      const modified = new Date(xmlText(prop["getlastmodified"]));
       return {
         id: this.getFullUrl(href),
-        name: prop["displayname"] || decodeName(lastSegment),
+        name: xmlText(prop["displayname"]) || decodeName(lastSegment),
         kind: isDir ? "folder" : "file",
-        size: isDir ? 0 : (prop["getcontentlength"] ?? 0),
-        modifiedTime: modified ? new Date(modified).toISOString() : "",
+        size: isDir ? 0 : Number(xmlText(prop["getcontentlength"]) || 0),
+        modifiedTime: Number.isNaN(modified.getTime()) ? "" : modified.toISOString(),
       };
     });
   }

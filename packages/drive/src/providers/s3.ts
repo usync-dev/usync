@@ -6,7 +6,7 @@
 // - https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html
 
 import type { ChildRef, EntryRef, IRemoteFile, IUserInfo, IXMLParser } from "../types";
-import { XMLParser, simpleRequest, toArray } from "../util";
+import { XMLParser, simpleRequest, toArray, xmlText } from "../util";
 import {
   type IRequestFunction,
   type ITypedRequestOptions,
@@ -122,15 +122,15 @@ async function parseListResponse(parser: IXMLParser, xml: string) {
   };
   const result = doc.ListBucketResult || {};
   const contents = toArray(result.Contents).map((item) => ({
-    key: item.Key || "",
-    lastModified: item.LastModified || "",
-    size: Number(item.Size || 0),
+    key: xmlText(item.Key),
+    lastModified: xmlText(item.LastModified),
+    size: Number(xmlText(item.Size) || 0),
   }));
-  const commonPrefixes = toArray(result.CommonPrefixes).map((item) => item.Prefix || "");
+  const commonPrefixes = toArray(result.CommonPrefixes).map((item) => xmlText(item.Prefix));
   return {
     contents,
     commonPrefixes,
-    nextContinuationToken: result.NextContinuationToken || "",
+    nextContinuationToken: xmlText(result.NextContinuationToken),
   };
 }
 

@@ -12,12 +12,13 @@ describe("XMLParser", () => {
       expect(parser.parse("<name>hello</name>")).toEqual({ name: "hello" });
     });
 
-    it("parses numeric text element", () => {
-      expect(parser.parse("<size>1234</size>")).toEqual({ size: 1234 });
+    it("keeps numeric text as string", () => {
+      expect(parser.parse("<size>1234</size>")).toEqual({ size: "1234" });
+      expect(parser.parse("<key>007</key>")).toEqual({ key: "007" });
     });
 
-    it("parses zero as number", () => {
-      expect(parser.parse("<size>0</size>")).toEqual({ size: 0 });
+    it("keeps zero as string", () => {
+      expect(parser.parse("<size>0</size>")).toEqual({ size: "0" });
     });
 
     it("parses empty element", () => {
@@ -27,7 +28,7 @@ describe("XMLParser", () => {
 
     it("parses nested elements", () => {
       const xml = `<root><a>1</a><b>2</b></root>`;
-      expect(parser.parse(xml)).toEqual({ root: { a: 1, b: 2 } });
+      expect(parser.parse(xml)).toEqual({ root: { a: "1", b: "2" } });
     });
   });
 
@@ -136,7 +137,7 @@ describe("XMLParser", () => {
       expect(file["href"]).toBe("/test/file.txt");
       const pProp = file["propstat"]["prop"];
       expect(pProp["displayname"]).toBe("file.txt");
-      expect(pProp["getcontentlength"]).toBe(1234);
+      expect(pProp["getcontentlength"]).toBe("1234");
     });
   });
 
@@ -165,7 +166,7 @@ describe("XMLParser", () => {
 
       expect(result["Contents"]).toHaveLength(2);
       expect(result["Contents"][0]["Key"]).toBe("photos/cat.jpg");
-      expect(result["Contents"][0]["Size"]).toBe(12345);
+      expect(result["Contents"][0]["Size"]).toBe("12345");
       expect(result["Contents"][1]["Key"]).toBe("photos/dog.jpg");
 
       expect(result["CommonPrefixes"]["Prefix"]).toBe("photos/cats/");
@@ -183,7 +184,7 @@ describe("XMLParser", () => {
       const doc = parser.parse(xml);
       const contents = doc["ListBucketResult"]["Contents"];
       expect(contents["Key"]).toBe("file.txt");
-      expect(contents["Size"]).toBe(100);
+      expect(contents["Size"]).toBe("100");
     });
 
     it("handles xmlns attribute on root", () => {
@@ -212,7 +213,7 @@ describe("XMLParser", () => {
       const result = doc["ListBucketResult"];
       expect(result).not.toHaveProperty("@xmlns:s3");
       expect(result["Contents"]["Key"]).toBe("file.txt");
-      expect(result["Contents"]["Size"]).toBe(100);
+      expect(result["Contents"]["Size"]).toBe("100");
     });
   });
 });

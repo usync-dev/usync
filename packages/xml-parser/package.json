@@ -1,0 +1,35 @@
+{
+  "name": "@usync/xml-parser",
+  "version": "0.0.0",
+  "description": "Lightweight XML to JSON parser with zero dependencies, for environments without DOMParser.",
+  "homepage": "https://github.com/usync-dev/usync/tree/main/packages/xml-parser",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/usync-dev/usync.git",
+    "directory": "packages/xml-parser"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "clean": "del-cli dist tsconfig.tsbuildinfo",
+    "build:types": "tsc",
+    "build:js": "vite build",
+    "build": "pnpm test && pnpm clean && pnpm build:js && pnpm build:types",
+    "test": "vitest --run",
+    "prepublishOnly": "pnpm build"
+  }
+}

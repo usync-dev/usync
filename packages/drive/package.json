@@ -39,6 +39,7 @@
   "dependencies": {
     "@usync/oauth2": "workspace:^",
     "@usync/util": "workspace:^",
+    "@usync/xml-parser": "workspace:^",
     "isomorphic-git": "^1.42.0"
   }
 }

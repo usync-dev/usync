@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { IAuthConfig } from "../types";
+import type { IAuthConfig, IXMLParser } from "../types";
 import { WebDav } from "./webdav";
 
 // Regression for https://github.com/violentmonkey/violentmonkey/issues/2674
@@ -46,6 +46,7 @@ const MULTI_PROPSTAT_XML = `<?xml version="1.0" encoding="utf-8"?>
 function makeDrive(
   xml: string,
   baseUrl = "https://cloud.example/dav/spaces/SPACE-ID/_backups/Violentmonkey/",
+  xmlParser?: IXMLParser,
 ) {
   const fetchImpl: typeof fetch = async () =>
     new Response(xml, {
@@ -58,7 +59,7 @@ function makeDrive(
     password: "p",
     serverOptions: { baseUrl },
   };
-  return new WebDav(authConfig, { fetch: fetchImpl });
+  return new WebDav(authConfig, { fetch: fetchImpl, xmlParser });
 }
 
 async function collectList(drive: WebDav, parent?: any) {
@@ -136,5 +137,74 @@ describe("WebDav propFind", () => {
     const items = await collectList(drive);
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ name: "odd.js", kind: "file" });
+  });
+
+  it("coerces string text values from the XML parser", async () => {
+    // @violentmonkey/xml-parser returns all text as strings, including numbers.
+    const xmlParser = {
+      parse: () => ({
+        multistatus: {
+          response: [
+            {
+              href: "/dav/spaces/SPACE-ID/_backups/Violentmonkey/",
+              propstat: {
+                status: "HTTP/1.1 200 OK",
+                prop: { displayname: "base", resourcetype: { collection: {} } },
+              },
+            },
+            {
+              href: "/dav/spaces/SPACE-ID/_backups/Violentmonkey/0",
+              propstat: {
+                status: "HTTP/1.1 200 OK",
+                prop: {
+                  displayname: "0",
+                  resourcetype: {},
+                  getcontentlength: "8986",
+                  getlastmodified: "Tue, 15 Sep 2026 17:29:48 GMT",
+                },
+              },
+            },
+          ],
+        },
+      }),
+    };
+    const drive = makeDrive("", undefined, xmlParser);
+    const items = await collectList(drive);
+    expect(items).toEqual([
+      {
+        id: "https://cloud.example/dav/spaces/SPACE-ID/_backups/Violentmonkey/0",
+        name: "0",
+        kind: "file",
+        size: 8986,
+        modifiedTime: "2026-09-15T17:29:48.000Z",
+      },
+    ]);
+  });
+
+  it("handles empty displayname, getcontentlength and getlastmodified", async () => {
+    const xml = `<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:">
+  <d:response>
+    <d:href>/dav/spaces/SPACE-ID/_backups/Violentmonkey/empty%20props.js</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:displayname/>
+        <d:resourcetype/>
+        <d:getcontentlength/>
+        <d:getlastmodified/>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+</d:multistatus>`;
+    const drive = makeDrive(xml);
+    const items = await collectList(drive);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      name: "empty props.js",
+      kind: "file",
+      size: 0,
+      modifiedTime: "",
+    });
   });
 });
