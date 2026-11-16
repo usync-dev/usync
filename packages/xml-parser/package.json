@@ -1,6 +1,6 @@
 {
   "name": "@usync/xml-parser",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Lightweight XML to JSON parser with zero dependencies, for environments without DOMParser.",
   "homepage": "https://github.com/usync-dev/usync/tree/main/packages/xml-parser",
   "license": "MIT",
