@@ -41,17 +41,30 @@ async function main() {
   console.log(`   name: ${overwritten.name}`);
   console.log(`   size: ${overwritten.size}`);
 
-  console.log("3. Downloading by path...");
+  console.log("3. Finding...");
+  const found = await drive.find({ id: overwritten.id });
+  console.log(`   size:         ${found.size}`);
+  console.log(`   modifiedTime: ${found.modifiedTime}`);
+  assert.strictEqual(found.size, OVERRIDDEN_CONTENT.length);
+  const modified = Date.parse(found.modifiedTime);
+  assert.ok(!Number.isNaN(modified), `invalid modifiedTime: ${found.modifiedTime}`);
+  // Allow for clock skew between this machine and the server.
+  assert.ok(
+    Math.abs(modified - Date.now()) < 10 * 60 * 1000,
+    `modifiedTime too far from now: ${found.modifiedTime}`,
+  );
+
+  console.log("4. Downloading by path...");
   const blobByPath = await drive.get({ path: `/${prefix}.txt` });
   assert.strictEqual(await blobByPath.text(), OVERRIDDEN_CONTENT);
   console.log(`   content: ${await blobByPath.text()}`);
 
-  console.log("4. Downloading by id...");
+  console.log("5. Downloading by id...");
   const blob = await drive.get({ id: overwritten.id });
   assert.strictEqual(await blob.text(), OVERRIDDEN_CONTENT);
   console.log(`   content: ${await blob.text()}`);
 
-  console.log("5. Deleting...");
+  console.log("6. Deleting...");
   await drive.remove({ id: overwritten.id });
   console.log("   done");
 
