@@ -207,4 +207,45 @@ describe("WebDav propFind", () => {
       modifiedTime: "",
     });
   });
+
+  // lighttpd adds `ns0:dt` attributes to some props.
+  it("reads text from elements with attributes (lighttpd)", async () => {
+    const xml = `<?xml version="1.0" encoding="utf-8"?>
+<D:multistatus xmlns:D="DAV:" xmlns:ns0="urn:uuid:c2f41010-65b3-11d1-a29f-00aa00c14882/">
+<D:response>
+<D:href>/dav/backups/</D:href>
+<D:propstat>
+<D:prop>
+<D:getcontentlength>4096</D:getcontentlength><D:getcontenttype>httpd/unix-directory</D:getcontenttype><D:getetag>"4082396913"</D:getetag><D:getlastmodified ns0:dt="dateTime.rfc1123">Tue, 06 Oct 2026 16:14:05 GMT</D:getlastmodified><D:resourcetype><D:collection/></D:resourcetype></D:prop>
+<D:status>HTTP/1.1 200 OK</D:status>
+</D:propstat>
+</D:response>
+<D:response>
+<D:href>/dav/backups/file%40data.json</D:href>
+<D:propstat>
+<D:prop>
+<D:getcontentlength ns0:dt="int">123</D:getcontentlength><D:getetag>"1234"</D:getetag><D:getlastmodified ns0:dt="dateTime.rfc1123">Wed, 07 Oct 2026 08:00:00 GMT</D:getlastmodified><D:resourcetype/></D:prop>
+<D:status>HTTP/1.1 200 OK</D:status>
+</D:propstat>
+</D:response>
+</D:multistatus>`;
+    const drive = makeDrive(xml, "https://dav.example/dav/backups/");
+    const all = await collectList(drive, { path: "other" });
+    expect(all).toEqual([
+      {
+        id: "https://dav.example/dav/backups/",
+        name: "backups",
+        kind: "folder",
+        size: 0,
+        modifiedTime: "2026-10-06T16:14:05.000Z",
+      },
+      {
+        id: "https://dav.example/dav/backups/file%40data.json",
+        name: "file@data.json",
+        kind: "file",
+        size: 123,
+        modifiedTime: "2026-10-07T08:00:00.000Z",
+      },
+    ]);
+  });
 });

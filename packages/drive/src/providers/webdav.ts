@@ -29,7 +29,7 @@ function getResponseProp(item: any): Record<string, any> {
   // The XML parser yields object for single propstat, array for multiple,
   // so normalize and merge 200-only props, ignoring 404/403 blocks.
   const stats = toArray<IPropStat>(item?.["propstat"]);
-  const ok = stats.filter((s) => String(s?.status ?? "").includes("200"));
+  const ok = stats.filter((s) => xmlText(s?.status).includes("200"));
   const sources = (ok.length ? ok : stats.slice(0, 1)).map((s) => s?.prop ?? {});
   return Object.assign({}, ...sources);
 }
