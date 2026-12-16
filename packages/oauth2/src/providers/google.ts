@@ -1,4 +1,4 @@
-import { OAUTH2_AUTH_ERROR, OAuth2Error } from "../common.ts";
+import { OAUTH2_AUTH_ERROR, OAuth2Error, OAuth2ResponseError } from "../common.ts";
 import { OAuth2Authorizer } from "./base.ts";
 
 const GOOGLE_URL_AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -57,7 +57,7 @@ export class GoogleAuthorizer extends OAuth2Authorizer {
       refresh_token: string;
       id_token?: string;
     };
-    if (!res.ok) throw { status: res.status, data };
+    if (!res.ok) throw new OAuth2ResponseError(res.status, data);
     if (data.refresh_token) {
       this._updateRefreshToken({
         token: data.refresh_token,
@@ -98,7 +98,7 @@ export class GoogleAuthorizer extends OAuth2Authorizer {
       token_type: "Bearer";
       scope: string;
     };
-    if (!res.ok) throw { status: res.status, data };
+    if (!res.ok) throw new OAuth2ResponseError(res.status, data);
     this._updateAccessToken({
       token: data.access_token,
       expiresAt: Date.now() + data.expires_in * 1000,

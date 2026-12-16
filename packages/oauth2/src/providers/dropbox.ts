@@ -1,4 +1,4 @@
-import { OAUTH2_AUTH_ERROR, OAuth2Error } from "../common.ts";
+import { OAUTH2_AUTH_ERROR, OAuth2Error, OAuth2ResponseError } from "../common.ts";
 import type { IdTokenClaims } from "../types.ts";
 import { OAuth2Authorizer } from "./base.ts";
 
@@ -61,7 +61,7 @@ export class DropboxAuthorizer extends OAuth2Authorizer {
       id_token?: string;
       uid: string;
     };
-    if (!res.ok) throw { status: res.status, data };
+    if (!res.ok) throw new OAuth2ResponseError(res.status, data);
     this.accountId = data.account_id;
     this._idToken = data.id_token ?? null;
     if (this._idToken) this.getClaims();
@@ -98,7 +98,7 @@ export class DropboxAuthorizer extends OAuth2Authorizer {
       expires_in: number;
       token_type: "bearer";
     };
-    if (!res.ok) throw { status: res.status, data };
+    if (!res.ok) throw new OAuth2ResponseError(res.status, data);
     this._updateAccessToken({
       token: data.access_token,
       expiresAt: Date.now() + data.expires_in * 1000,

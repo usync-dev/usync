@@ -1,4 +1,4 @@
-import { OAUTH2_AUTH_ERROR, OAuth2Error } from "../common.ts";
+import { OAUTH2_AUTH_ERROR, OAuth2Error, OAuth2ResponseError } from "../common.ts";
 import { OAuth2Authorizer } from "./base.ts";
 
 /**
@@ -56,7 +56,7 @@ export class MicrosoftAuthorizer extends OAuth2Authorizer {
       refresh_token: string;
       id_token?: string;
     };
-    if (!res.ok) throw { status: res.status, data };
+    if (!res.ok) throw new OAuth2ResponseError(res.status, data);
     if (data.refresh_token) {
       this._updateRefreshToken({
         token: data.refresh_token,
@@ -96,8 +96,16 @@ export class MicrosoftAuthorizer extends OAuth2Authorizer {
       expires_in: number;
       token_type: "Bearer";
       scope: string;
+      refresh_token?: string;
     };
-    if (!res.ok) throw { status: res.status, data };
+    if (!res.ok) throw new OAuth2ResponseError(res.status, data);
+    // Microsoft replaces the refresh token on use.
+    if (data.refresh_token) {
+      this._updateRefreshToken({
+        token: data.refresh_token,
+        scope: data.scope,
+      });
+    }
     this._updateAccessToken({
       token: data.access_token,
       expiresAt: Date.now() + data.expires_in * 1000,
