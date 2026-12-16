@@ -1,0 +1,43 @@
+{
+  "name": "@usync/oauth2-cli",
+  "version": "0.0.0",
+  "description": "CLI for OAuth2 login and access token generation.",
+  "homepage": "https://github.com/usync-dev/usync/tree/main/packages/oauth2-cli",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/usync-dev/usync.git",
+    "directory": "packages/oauth2-cli"
+  },
+  "bin": {
+    "usync-oauth2": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "clean": "del-cli dist tsconfig.tsbuildinfo",
+    "build:types": "tsc",
+    "build:js": "vite build",
+    "test": "vitest --run",
+    "build": "pnpm clean && pnpm build:js && pnpm build:types",
+    "prepublishOnly": "pnpm build"
+  },
+  "dependencies": {
+    "@usync/oauth2": "workspace:^",
+    "commander": "^15.1.0",
+    "zod": "^4.6.7"
+  }
+}

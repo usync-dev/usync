@@ -175,3 +175,7 @@ dist
 .DS_Store
 
 temp/
+
+# Local OAuth2 config and tokens
+oauth2-config.json
+oauth2-data.json
