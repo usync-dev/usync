@@ -78,7 +78,7 @@ export class MicrosoftAuthorizer extends OAuth2Authorizer {
       id_token?: string;
     };
     if (!res.ok) throw { status: res.status, data };
-    if (!data.refresh_token) {
+    if (data.refresh_token) {
       this._updateRefreshToken({
         token: data.refresh_token,
         scope: data.scope,
