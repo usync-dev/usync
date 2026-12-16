@@ -3,6 +3,7 @@ import {
   OAUTH2_UNAUTHORIZED,
   OAuth2Authorizers,
   OAuth2Error,
+  type OAuth2AuthorizerConstructor,
   type OAuth2Config,
   type TokenData,
 } from "@usync/oauth2";
@@ -69,6 +70,12 @@ export async function connectDrive(
      * take precedence over the bundled ones.
      */
     providers?: Record<string, DriveProviderConstructor>;
+    /**
+     * Authorizer constructors keyed by `IAuthConfig["authProvider"]`, e.g.
+     * `{ oidc: OidcAuthorizer }` imported from `@usync/oauth2/oidc`. Registered
+     * authorizers take precedence over the bundled ones.
+     */
+    authorizers?: Record<string, OAuth2AuthorizerConstructor>;
     initialData?: IOAuth2TokenState;
     initialContext?: DriveContext;
     onUpdateToken?: (data: IOAuth2TokenState) => void;
@@ -79,7 +86,12 @@ export async function connectDrive(
   if (driveConfig.auth.authProvider !== "password") {
     const provider = driveConfig.auth.authProvider;
     const providerConfig = validateOAuth2Config(driveConfig.auth.serverOptions, provider);
-    const Authorizer = OAuth2Authorizers[provider];
+    const authorizers: Record<string, OAuth2AuthorizerConstructor | undefined> = {
+      ...OAuth2Authorizers,
+      ...options?.authorizers,
+    };
+    const Authorizer = authorizers[provider];
+    if (!Authorizer) throw new Error(`Unknown auth provider: ${provider}`);
     const oauthAuthorizer = new Authorizer(
       {
         ...providerConfig,

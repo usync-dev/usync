@@ -3,7 +3,7 @@ export interface IXMLParser {
 }
 
 export interface IAuthConfig {
-  authProvider: "google" | "dropbox" | "microsoft" | "password";
+  authProvider: "google" | "dropbox" | "microsoft" | "oidc" | "password";
   user: string;
   password?: string;
   serverOptions?: Record<string, unknown>;

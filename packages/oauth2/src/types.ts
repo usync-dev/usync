@@ -9,7 +9,7 @@ export interface TokenData {
 export interface IdTokenClaims {
   iss?: string;
   sub?: string;
-  aud?: string;
+  aud?: string | string[];
   exp?: number;
   iat?: number;
   nonce?: string;
@@ -21,14 +21,61 @@ export interface IdTokenClaims {
   email_verified?: boolean;
 }
 
+export type OidcTokenEndpointAuthMethod = "client_secret_basic" | "client_secret_post" | "none";
+
+export interface OidcDiscoveryDocument {
+  issuer: string;
+  authorization_endpoint: string;
+  token_endpoint: string;
+  userinfo_endpoint?: string;
+  jwks_uri?: string;
+  scopes_supported?: string[];
+  response_types_supported?: string[];
+  grant_types_supported?: string[];
+  token_endpoint_auth_methods_supported?: string[];
+  code_challenge_methods_supported?: string[];
+}
+
 export interface OAuth2Config {
   clientId: string;
   /** clientSecret may be absent for client-side apps. */
   clientSecret?: string;
   redirectUrl: string;
   scope?: string;
+  /** Extra authorization URL parameters, such as `prompt` or `access_type`. */
+  authorizationParams?: Record<string, string>;
 
   provider?: {
+    dropbox?: {
+      /** `offline` requests a refresh token; `online` requests only an access token. Defaults to `offline`. */
+      tokenAccessType?: "online" | "offline";
+    };
+    oidc?: {
+      /**
+       * OpenID Provider issuer URL used for discovery, e.g.
+       * `https://accounts.example.com`. Required unless `discoveryUrl` or
+       * `discovery` is set.
+       */
+      issuer?: string;
+      /**
+       * Discovery document URL. Defaults to
+       * `<issuer>/.well-known/openid-configuration` when only `issuer` is set.
+       */
+      discoveryUrl?: string;
+      /**
+       * A discovery document fetched by the caller. When set, nothing is fetched
+       * and `discoveryUrl` is ignored. It is still validated, and its `issuer`
+       * must match `issuer` if that is set too.
+       */
+      discovery?: OidcDiscoveryDocument;
+      /**
+       * How to authenticate with the token endpoint. By default it is selected
+       * from `token_endpoint_auth_methods_supported` in the discovery document,
+       * falling back to `client_secret_basic` for confidential clients and
+       * `none` for public clients.
+       */
+      tokenEndpointAuthMethod?: OidcTokenEndpointAuthMethod;
+    };
     google?: {
       /**
        * Whether your application can refresh access tokens when the user is not present at the browser.
@@ -61,6 +108,6 @@ export interface OAuth2AuthorizerOptions extends OAuth2Config {
 }
 
 export interface IOAuth2Account {
-  provider: keyof typeof OAuth2Authorizers;
+  provider: keyof typeof OAuth2Authorizers | "oidc";
   user: string;
 }

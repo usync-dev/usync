@@ -1,5 +1,4 @@
 import { OAUTH2_AUTH_ERROR, OAuth2Error } from "../common.ts";
-import { getCodeChallenge, getCodeVerifier, getNonce, getState } from "../util.ts";
 import { OAuth2Authorizer } from "./base.ts";
 
 const GOOGLE_URL_AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -23,31 +22,11 @@ export class GoogleAuthorizer extends OAuth2Authorizer {
   }
 
   async buildAuthUrl() {
-    this.session = {
-      state: getState(),
-      codeVerifier: getCodeVerifier(),
-      ...(this.isOidc ? { nonce: getNonce() } : {}),
-    };
-    const { codeChallenge, codeChallengeMethod } = await getCodeChallenge(
-      this.session.codeVerifier,
-    );
-    const url = new URL(GOOGLE_URL_AUTHORIZE);
-    Object.entries({
+    return this.authorizationUrl(GOOGLE_URL_AUTHORIZE, this.isOidc, this.options.scope, {
       access_type: this.options.provider?.google?.accessType,
-      client_id: this.options.clientId,
-      code_challenge: codeChallenge,
-      code_challenge_method: codeChallengeMethod,
       include_granted_scopes: "true",
-      nonce: this.session.nonce,
       prompt: this.options.provider?.google?.prompt,
-      redirect_uri: this.options.redirectUrl,
-      response_type: "code",
-      scope: this.options.scope,
-      state: this.session.state,
-    }).forEach(([key, value]) => {
-      if (value) url.searchParams.set(key, value);
     });
-    return url.href;
   }
 
   async finishAuth(url: URL) {

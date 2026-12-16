@@ -1,12 +1,21 @@
 import { OAUTH2_AUTH_ERROR, OAuth2Error } from "../common.ts";
 import type { IdTokenClaims } from "../types.ts";
-import { getCodeChallenge, getCodeVerifier, getState } from "../util.ts";
 import { OAuth2Authorizer } from "./base.ts";
 
 const DROPBOX_URL_AUTHORIZE = "https://www.dropbox.com/oauth2/authorize";
 const DROPBOX_URL_TOKEN = "https://api.dropbox.com/oauth2/token";
 
 export class DropboxAuthorizer extends OAuth2Authorizer {
+  private accountId?: string;
+
+  getAccountId() {
+    return this.accountId;
+  }
+
+  override getAccountIdentity() {
+    return this._idToken ? super.getAccountIdentity() : { id: this.accountId, email: undefined };
+  }
+
   /**
    * Ref: https://www.dropbox.com/developers/documentation/http/documentation
    */
@@ -15,27 +24,11 @@ export class DropboxAuthorizer extends OAuth2Authorizer {
   };
 
   async buildAuthUrl() {
-    this.session = {
-      state: getState(),
-      codeVerifier: getCodeVerifier(),
-    };
-    const { codeChallenge, codeChallengeMethod } = await getCodeChallenge(
-      this.session.codeVerifier,
-    );
-    const url = new URL(DROPBOX_URL_AUTHORIZE);
-    Object.entries({
-      client_id: this.options.clientId,
-      code_challenge: codeChallenge,
-      code_challenge_method: codeChallengeMethod,
-      redirect_uri: this.options.redirectUrl,
-      response_type: "code",
-      token_access_type: "offline",
-      scope: this.options.scope,
-      state: this.session.state,
-    }).forEach(([key, value]) => {
-      if (value) url.searchParams.set(key, value);
+    this.accountId = undefined;
+    this._idToken = null;
+    return this.authorizationUrl(DROPBOX_URL_AUTHORIZE, false, this.options.scope, {
+      token_access_type: this.options.provider?.dropbox?.tokenAccessType ?? "offline",
     });
-    return url.href;
   }
 
   async finishAuth(url: URL) {
@@ -65,9 +58,13 @@ export class DropboxAuthorizer extends OAuth2Authorizer {
       scope: string;
       refresh_token: string;
       account_id: string;
+      id_token?: string;
       uid: string;
     };
     if (!res.ok) throw { status: res.status, data };
+    this.accountId = data.account_id;
+    this._idToken = data.id_token ?? null;
+    if (this._idToken) this.getClaims();
     if (data.refresh_token) {
       this._updateRefreshToken({
         token: data.refresh_token,
@@ -109,7 +106,19 @@ export class DropboxAuthorizer extends OAuth2Authorizer {
     return data.access_token;
   }
 
-  getClaims(): IdTokenClaims {
-    throw new OAuth2Error(OAUTH2_AUTH_ERROR, "OIDC not supported by Dropbox");
+  override getClaims(): IdTokenClaims {
+    const claims = super.getClaims();
+    const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+    if (
+      claims.iss !== "https://www.dropbox.com" ||
+      !audiences.includes(this.options.clientId) ||
+      typeof claims.exp !== "number" ||
+      !Number.isFinite(claims.exp) ||
+      claims.exp <= Date.now() / 1000 ||
+      (this.accountId && claims.sub !== this.accountId)
+    ) {
+      throw new OAuth2Error(OAUTH2_AUTH_ERROR, "Invalid Dropbox ID token claims");
+    }
+    return claims;
   }
 }

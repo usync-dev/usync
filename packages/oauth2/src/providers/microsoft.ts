@@ -1,5 +1,4 @@
 import { OAUTH2_AUTH_ERROR, OAuth2Error } from "../common.ts";
-import { getCodeChallenge, getCodeVerifier, getNonce, getState } from "../util.ts";
 import { OAuth2Authorizer } from "./base.ts";
 
 /**
@@ -23,29 +22,9 @@ export class MicrosoftAuthorizer extends OAuth2Authorizer {
   }
 
   async buildAuthUrl() {
-    this.session = {
-      state: getState(),
-      codeVerifier: getCodeVerifier(),
-      ...(this.isOidc ? { nonce: getNonce() } : {}),
-    };
-    const { codeChallenge, codeChallengeMethod } = await getCodeChallenge(
-      this.session.codeVerifier,
-    );
-    const url = new URL(this.oauth2Url("authorize"));
-    Object.entries({
-      client_id: this.options.clientId,
-      code_challenge: codeChallenge,
-      code_challenge_method: codeChallengeMethod,
-      nonce: this.session.nonce,
-      redirect_uri: this.options.redirectUrl,
+    return this.authorizationUrl(this.oauth2Url("authorize"), this.isOidc, this.options.scope, {
       response_mode: "query",
-      response_type: "code",
-      scope: this.options.scope,
-      state: this.session.state,
-    }).forEach(([key, value]) => {
-      if (value) url.searchParams.set(key, value);
     });
-    return url.href;
   }
 
   async finishAuth(url: URL) {

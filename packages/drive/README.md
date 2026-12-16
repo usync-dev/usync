@@ -24,3 +24,11 @@ import { Git } from "@usync/drive/git";
 
 const drive = await connectDrive(config, { providers: { git: Git } });
 ```
+
+Likewise, the generic OIDC authorizer from `@usync/oauth2/oidc` is not bundled by default:
+
+```ts
+import { OidcAuthorizer } from "@usync/oauth2/oidc";
+
+const drive = await connectDrive(config, { authorizers: { oidc: OidcAuthorizer } });
+```

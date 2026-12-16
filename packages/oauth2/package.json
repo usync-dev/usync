@@ -18,6 +18,10 @@
     ".": {
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
+    },
+    "./oidc": {
+      "import": "./dist/oidc.js",
+      "types": "./dist/providers/oidc.d.ts"
     }
   },
   "publishConfig": {
@@ -28,6 +32,7 @@
     "clean": "del-cli dist tsconfig.tsbuildinfo",
     "build:types": "tsc",
     "build:js": "vite build",
+    "test": "vitest --run",
     "build": "pnpm clean && pnpm build:js && pnpm build:types",
     "prepublishOnly": "pnpm build"
   },

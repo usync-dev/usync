@@ -4,8 +4,30 @@ import {
   OAUTH2_UNAUTHORIZED,
   OAuth2Error,
 } from "../common";
-import { decodeJwtPayload } from "../util";
+import { decodeJwtPayload, getCodeChallenge, getCodeVerifier, getNonce, getState } from "../util";
 import type { IdTokenClaims, OAuth2AuthorizerOptions, TokenData } from "../types";
+
+const reservedAuthorizationParams = new Set([
+  "client_id",
+  "client_secret",
+  "code_challenge",
+  "code_challenge_method",
+  "code_verifier",
+  "nonce",
+  "redirect_uri",
+  "request",
+  "request_uri",
+  "response_mode",
+  "response_type",
+  "scope",
+  "state",
+]);
+
+export function isExtraAuthorizationParam(name: string) {
+  return (
+    /^[A-Za-z0-9._-]+$/.test(name) && name !== "__proto__" && !reservedAuthorizationParams.has(name)
+  );
+}
 
 export abstract class OAuth2Authorizer {
   abstract buildAuthUrl(): Promise<string>;
@@ -31,6 +53,41 @@ export abstract class OAuth2Authorizer {
       this.setAccessToken(initialData.accessToken);
       this.session = initialData.session;
     }
+  }
+
+  protected async authorizationUrl(
+    endpoint: string,
+    useNonce: boolean,
+    scope = this.options.scope,
+    defaults?: Record<string, string | undefined>,
+  ) {
+    this.session = {
+      state: getState(),
+      codeVerifier: getCodeVerifier(),
+      ...(useNonce ? { nonce: getNonce() } : {}),
+    };
+    const { codeChallenge, codeChallengeMethod } = await getCodeChallenge(
+      this.session.codeVerifier,
+    );
+    const url = new URL(endpoint);
+    const extras = Object.entries(this.options.authorizationParams ?? {}).filter(([name]) =>
+      isExtraAuthorizationParam(name),
+    );
+    for (const [name, value] of Object.entries({
+      ...defaults,
+      ...Object.fromEntries(extras),
+      client_id: this.options.clientId,
+      code_challenge: codeChallenge,
+      code_challenge_method: codeChallengeMethod,
+      nonce: this.session.nonce,
+      redirect_uri: this.options.redirectUrl,
+      response_type: "code",
+      scope,
+      state: this.session.state,
+    })) {
+      if (value) url.searchParams.set(name, value);
+    }
+    return url.href;
   }
 
   protected _getValidToken(value?: TokenData | null) {
@@ -68,6 +125,11 @@ export abstract class OAuth2Authorizer {
     this._refreshToken = value ?? null;
   }
 
+  getAccountIdentity() {
+    const { sub: id, email } = this.getClaims();
+    return { id, email };
+  }
+
   getClaims(): IdTokenClaims {
     if (!this._idToken)
       throw new OAuth2Error(OAUTH2_AUTH_ERROR, "OIDC not enabled or claims not available");
@@ -76,4 +138,11 @@ export abstract class OAuth2Authorizer {
       throw new OAuth2Error(OAUTH2_AUTH_ERROR, "nonce mismatch");
     return claims;
   }
+}
+
+export interface OAuth2AuthorizerConstructor {
+  new (
+    options: OAuth2AuthorizerOptions,
+    initialData?: ConstructorParameters<typeof OAuth2Authorizer>[1],
+  ): OAuth2Authorizer;
 }
