@@ -16,8 +16,36 @@ export interface CallbackServer {
 
 const DEFAULT_TIMEOUT_MS = 5 * 60 * 1000;
 
-function htmlPage(title: string, message: string) {
-  return `<!doctype html><meta charset="utf-8"><title>${title}</title><h1>${title}</h1><p>${message}</p>`;
+function escapeHtml(text: string) {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+}
+
+// The icon conveys the result without relying on the text.
+function sendPage(res: ServerResponse, status: number, title: string, message: string) {
+  const ok = status === 200;
+  res.writeHead(status, { "content-type": "text/html; charset=utf-8", connection: "close" });
+  res.end(`<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>${ok ? "✅" : "❌"} ${title}</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { min-height: 100vh; margin: 0; display: grid; place-content: center; justify-items: center; text-align: center; font-family: system-ui, sans-serif; }
+  svg { width: 128px; animation: pop 0.4s ease-out; }
+  h1 { margin: 24px 0 8px; font-size: 24px; }
+  p { max-width: 480px; margin: 0; padding: 0 16px; opacity: 0.7; overflow-wrap: anywhere; }
+  @keyframes pop { from { transform: scale(0.5); } }
+  @media (prefers-reduced-motion: reduce) { svg { animation: none; } }
+</style>
+<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+  <circle cx="12" cy="12" r="12" fill="${ok ? "#16a34a" : "#dc2626"}"/>
+  <path d="${ok ? "m7 12.5 3.5 3.5 6.5-7.5" : "m8 8 8 8m0-8-8 8"}" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<h1>${title}</h1>
+<p>${escapeHtml(message)}</p>
+</html>
+`);
 }
 
 export function startCallbackServer(options: CallbackServerOptions): CallbackServer {
@@ -82,16 +110,14 @@ export function startCallbackServer(options: CallbackServerOptions): CallbackSer
       return;
     }
     if (state !== undefined && requestUrl.searchParams.get("state") !== state) {
-      res.writeHead(400, { "content-type": "text/plain; charset=utf-8", connection: "close" });
-      res.end("This callback does not match the current login.");
+      sendPage(res, 400, "Authorization failed", "This page is not from the current login.");
       return;
     }
     const error = requestUrl.searchParams.get("error");
     if (error && !authorizing) {
       const description = requestUrl.searchParams.get("error_description");
       const message = description ? `${error}: ${description}` : error;
-      res.writeHead(400, { "content-type": "text/plain; charset=utf-8", connection: "close" });
-      res.end(`Authorization failed: ${message}`);
+      sendPage(res, 400, "Authorization failed", message);
       fail(new Error(`Authorization failed: ${message}`));
       return;
     }
@@ -100,13 +126,11 @@ export function startCallbackServer(options: CallbackServerOptions): CallbackSer
       authorizing ??= Promise.resolve(onAuthorize(requestUrl));
       await authorizing;
     } catch (err) {
-      res.writeHead(403, { "content-type": "text/plain; charset=utf-8", connection: "close" });
-      res.end("Authorization failed.");
+      sendPage(res, 403, "Authorization failed", "See the terminal for details.");
       fail(err);
       return;
     }
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8", connection: "close" });
-    res.end(htmlPage("Authorization complete", "You can close this window."));
+    sendPage(res, 200, "Authorization complete", "You can close this window.");
     succeed();
   };
 
