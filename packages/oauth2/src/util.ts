@@ -1,9 +1,14 @@
-import { nanoid } from "nanoid";
+import { customAlphabet, nanoid } from "nanoid";
 import { b64urlDecode, b64urlEncode } from "@usync/util";
 
-export function getState() {
-  return nanoid(8);
-}
+/**
+ * Alphanumeric only: `state` ends the authorization URL, and terminals drop trailing
+ * punctuation such as "_" when detecting links.
+ */
+export const getState = customAlphabet(
+  "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
+  8,
+);
 
 /**
  * Ref: https://datatracker.ietf.org/doc/html/rfc7636#section-4.1
