@@ -1,6 +1,6 @@
 {
   "name": "@usync/oauth2-cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "CLI for OAuth2 login and access token generation.",
   "homepage": "https://github.com/usync-dev/usync/tree/main/packages/oauth2-cli",
   "license": "ISC",
