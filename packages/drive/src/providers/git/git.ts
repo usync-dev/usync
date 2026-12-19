@@ -462,7 +462,11 @@ export class Git extends AuthenticatedDriveBase {
   }
 
   async #ensureRepo(): Promise<void> {
-    if (this.#ready) return;
+    // an externally evicted fs must not be trusted: isomorphic-git happily
+    // fetches into an empty gitdir, and staging against the lost index would
+    // then commit a tree that drops every existing file
+    if (this.#ready && (await this.#fs.stat(`${this.#gitdir}/HEAD`).catch(() => null))) return;
+    this.#ready = false;
     if (await this.#hydrate()) return;
     this.#fs.reset();
     try {
