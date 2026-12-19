@@ -38,6 +38,6 @@
   },
   "dependencies": {
     "@usync/util": "workspace:^",
-    "nanoid": "^5.1.11"
+    "nanoid": "^6.0.2"
   }
 }
